@@ -21,11 +21,11 @@ const err=(u,e)=>send(u,{t:'err',e});
 const MAF=r=>r==='kill'||r==='silence';
 const live=R=>R.mem.filter(u=>R.ps[u]&&R.ps[u].alive);
 const note=(R,text,to)=>R.chat.push({u:'🎙️ الراوي',text,vis:'all',to});
-const sees=(m,p,u)=>m.to?m.to===u:m.vis==='all'||(m.vis==='mafia'&&(!p||!p.alive||MAF(p.role)))||(m.vis==='dead'&&(!p||!p.alive))||(m.vis==='self'&&m.u===u);
+const sees=(m,p,u)=>m.to?m.to===u:m.vis==='all'||(m.vis==='mafia'&&p&&p.alive&&MAF(p.role))||(m.vis==='dead'&&(!p||!p.alive))||(m.vis==='self'&&m.u===u);
 const plist=()=>{const l=Object.keys(users).map(u=>({u,on:!!socks[u]}));Object.keys(socks).forEach(u=>send(u,{t:'pl',l}))};
 function abil(R,u){const p=R.ps[u];if(!p)return[];if(R.phase==='gb')return p.out?['take']:[];if(!p.alive)return[];const a=[];
-if(R.phase==='night'){const k=live(R).some(x=>R.ps[x].role==='kill');if(p.role==='kill'||(p.role==='silence'&&!k))a.push('kill');if(p.role==='silence')a.push('silence');if(p.role==='doctor')a.push('protect');if(p.role==='detective')a.push('ask')}
-if(R.phase==='talk'||R.phase==='vote'){if(p.role==='sniper'&&!p.shot)a.push('snipe');if(p.role==='mayor'&&R.rev!==u)a.push('reveal')}
+if(R.phase==='night'){const k=live(R).some(x=>R.ps[x].role==='kill');if(p.role==='kill'||(p.role==='silence'&&!k))a.push('kill');if(p.role==='silence')a.push('silence');if(p.role==='doctor')a.push('protect');if(p.role==='detective')a.push('ask');if(p.role==='sniper'&&!p.shot)a.push('snipe')}
+if(R.phase==='talk'||R.phase==='vote'){if(p.role==='mayor'&&R.rev!==u)a.push('reveal')}
 if(R.phase==='vote')a.push('vote');return a}
 function snap(R,u){const p=R.ps[u],g=R.phase!=='lobby';
 return{code:R.code,host:R.host,cfg:R.cfg,phase:R.phase,win:R.win,left:R.end?Math.max(0,(R.end-Date.now())/1000):0,
@@ -42,12 +42,17 @@ if(w){R.win=w;go(R,'over');note(R,w==='mafia'?'🕴️ فازت المافيا!'
 function startNight(R){R.day++;R.mem.forEach(u=>{R.ps[u].acts={};R.ps[u].silenced=0});note(R,`🌙 بدأت الليلة ${R.day}. نامت المدينة...`);go(R,'night',R.cfg.t.night)}
 function pick(R,k){const t=live(R).filter(u=>abil(R,u).includes(k)).map(u=>R.ps[u].acts[k]);return t.length&&t.every(x=>x&&x===t[0])?t[0]:null}
 function endNight(R){const K=pick(R,'kill'),S=pick(R,'silence'),D=pick(R,'protect');
-if(K){if(K===D)note(R,`🔪 المافيا استهدفت ${K} لكن الدكتور أنقذه!`);else{die(R,K);note(R,`🔪 قُتل ${K} هالليلة.`)}}else note(R,'ما حدا انقتل هالليلة.');
+const shots=live(R).filter(u=>abil(R,u).includes('snipe')&&R.ps[u].acts.snipe).map(u=>[u,R.ps[u].acts.snipe]);
+if(K&&K!==D){die(R,K);note(R,`🔪 قُتل ${K} هالليلة.`)}else note(R,'ما حدا انقتل هالليلة.');
+if(D)note(R,K===D?'💉 حماية الدكتور صح!':'💉 حماية الدكتور غلط.');
+for(const[u,t]of shots){R.ps[u].shot=1;die(R,t);if(MAF(R.ps[t].role))note(R,`🎯 القناص أصاب! ${t} كان مافيا وطلع.`);else{die(R,u);note(R,`🎯 القناص أخطأ! ${t} مواطن، طلع هو والقناص ${u} معه.`)}}
 if(S&&R.ps[S].alive){R.ps[S].silenced=1;note(R,`🤐 تم تسكيت ${S} لهذا النهار.`)}
 R.mem.forEach(u=>{if(R.ps[u].role==='doctor')R.ps[u].lastProt=D||null});
 if(!win(R)){note(R,'☀️ طلع النهار. ابدأ النقاش.');go(R,'talk',R.cfg.t.talk)}}
-function endVote(R){const c={};live(R).forEach(u=>{const t=R.ps[u].acts.vote;if(t)c[t]=(c[t]||0)+(R.rev===u?3:1)});
+function endVote(R){const c={};live(R).forEach(u=>{const t=R.ps[u].acts.vote;if(t&&R.ps[t].alive)c[t]=(c[t]||0)+(R.rev===u?3:1)});
 const e=Object.entries(c).sort((a,b)=>b[1]-a[1]),top=e[0];
+const skip=live(R).reduce((n,u)=>n+(R.ps[u].acts.vote===''?(R.rev===u?3:1):0),0);
+if(top&&skip>top[1]){note(R,`🗳️ التخطي أكتر (${skip} أصوات)، ما حدا طلع.`);return startNight(R)}
 if(!top||(e[1]&&e[1][1]===top[1])){note(R,'🗳️ تعادل بالتصويت، ما حدا طلع.');return startNight(R)}
 const u=top[0],p=R.ps[u];die(R,u);note(R,`🗳️ طلع ${u} بالتصويت (${top[1]} أصوات)!`);
 if(win(R))return;if(p.role==='goodboy'){p.out=1;note(R,'😇 ولد صالح طلع! عنده فرصة ياخد واحد معه.');R.gbT=0;return go(R,'gb',20)}startNight(R)}
@@ -80,16 +85,13 @@ case'again':if(R&&R.host===U&&R.phase==='over'){R.phase='lobby';R.ps={};R.chat=[
 case'kick':if(U===ADMIN&&m.u!==ADMIN&&socks[m.u]){const s=socks[m.u];banned[m.u]=Date.now()+60000;s.send(JSON.stringify({t:'kicked'}));delete socks[m.u];gone(m.u,1);s.close();plist()}return;
 case'del':{if(U!==ADMIN||!m.u||m.u===ADMIN||!users[m.u])return;const s=socks[m.u];delete users[m.u];save();if(s){s.send(JSON.stringify({t:'kicked'}));delete socks[m.u];gone(m.u,1);s.close()}plist();return}
 case'chat':{const x=String(m.text||'').trim().slice(0,200);if(!R||!x)return;let vis='all',xx;
-if(R.phase!=='lobby'&&R.phase!=='over'&&p){if(!p.alive)vis='dead';else if(R.phase==='night'){if(!MAF(p.role))return;vis='mafia'}else if(p.silenced){vis='self';xx=1}}
+if(R.phase!=='lobby'&&R.phase!=='over'&&p){if(!p.alive){vis='dead';xx=1}else if(R.phase==='night'){if(!MAF(p.role))return;vis='mafia'}else if(p.silenced){vis='self';xx=1}}
 R.chat.push({u:U,text:x,vis,x:xx});if(R.chat.length>300)R.chat.splice(0,100);return push(R)}
 case'act':{if(!p)return;const k=m.k,t=String(m.target||'');if(!abil(R,U).includes(k))return;
 if(k==='reveal'){R.rev=U;note(R,`🎩 ${U} كشف أنه العمدة! تصويته بـ ٣.`);return push(R)}
 if(t&&!(R.ps[t]&&R.ps[t].alive))return;if(t===U&&k!=='protect')return;
 if(k==='protect'&&t&&t===p.lastProt)return err(U,'ما بتقدر تحمي نفس الشخص مرتين ورا بعض');
 if(k==='take'){if(!t)return;R.gbT=t;clearTimeout(R.t);endGb(R);return push(R)}
-if(k==='snipe'){if(!t)return;p.shot=1;const q=R.ps[t];die(R,t);
-if(MAF(q.role))note(R,`🎯 القناص أصاب! ${t} كان مافيا وطلع.`);else{die(R,U);note(R,`🎯 القناص أخطأ! ${t} مواطن، طلع هو والقناص ${U} معه.`)}
-if(!win(R)&&R.phase==='vote')early(R);return push(R)}
 p.acts[k]=t;if(k==='ask'&&t)note(R,`🕵️ ${t}: ${MAF(R.ps[t].role)?'مافيا':'مو مافيا'}`,U);
 early(R);return push(R)}}}
 function gone(U,force){leave(U,force);const R=rooms[where[U]];if(R){if(R.mem.every(x=>!socks[x])){clearTimeout(R.t);R.mem.forEach(x=>delete where[x]);delete rooms[R.code]}else push(R)}}

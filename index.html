@@ -49,7 +49,7 @@ footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;fon
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const RN={kill:['🔪','مافيا القتل'],silence:['🤐','مافيا التسكيت'],sniper:['🎯','القناص'],doctor:['💉','الدكتور'],detective:['🕵️','المحقق'],goodboy:['😇','ولد صالح'],mayor:['🎩','العمدة'],citizen:['🏠','مواطن']};
-const KL={kill:'🔪 اختر ضحية الليلة',silence:'🤐 اختر من تسكّت',protect:'💉 اختر من تحمي',ask:'🕵️ اسأل عن لاعب',snipe:'🎯 اقنص (طلقة وحدة)',vote:'🗳️ صوّت لطرد لاعب',take:'😇 خذ معك لاعباً'};
+const KL={kill:'🔪 اختر ضحية الليلة',silence:'🤐 اختر من تسكّت',protect:'💉 اختر من تحمي',ask:'🕵️ اسأل عن لاعب',snipe:'🎯 اقنص الليلة أو أجّل (طلقة وحدة)',vote:'🗳️ صوّت لطرد لاعب',take:'😇 خذ معك لاعباً'};
 const PH={lobby:'الانتظار',night:'الليل',talk:'النقاش',vote:'التصويت',gb:'ولد صالح',over:'انتهت اللعبة'};
 let ws,cred,S={pl:[],r:null,me:null,end:0};
 const KEY='mafia-auth',ld=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}},sv=v=>{try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch{}};
@@ -86,7 +86,7 @@ else if(host&&r.phase==='talk')c='<button class="alt" data-a="skip">⏭️ تخ�
 const ae=document.activeElement;if(!(L&&ae&&ae.dataset&&ae.dataset.t))$('#cf').innerHTML=c;
 $('#ac').innerHTML=(me&&me.ab||[]).map(k=>{if(k==='reveal')return'<button class="alt" data-a="act" data-k="reveal">🎩 اكشف ورقة العمدة</button>';
 const t=r.mem.filter(x=>x.alive&&(k==='protect'||x.u!==S.me.u)),cur=me.acted[k];
-return`<div class="card"><h3>${KL[k]}${cur!==undefined?' ✓':''}</h3><div class="chips">${t.map(x=>`<button class="chip ${cur===x.u?'sel':''}" data-a="act" data-k="${k}" data-v="${esc(x.u)}">${esc(x.u)}</button>`).join('')}${k==='snipe'||k==='take'?'':`<button class="chip ${cur===''?'sel':''}" data-a="act" data-k="${k}" data-v="">تخطي</button>`}</div></div>`}).join('');
+return`<div class="card"><h3>${KL[k]}${cur!==undefined?' ✓':''}</h3><div class="chips">${t.map(x=>`<button class="chip ${cur===x.u?'sel':''}" data-a="act" data-k="${k}" data-v="${esc(x.u)}">${esc(x.u)}</button>`).join('')}${k==='take'?'':`<button class="chip ${cur===''?'sel':''}" data-a="act" data-k="${k}" data-v="">${k==='snipe'?'أجّل الطلقة':'تخطي'}</button>`}</div></div>`}).join('');
 $('#mb').innerHTML=r.mem.map(x=>`<span class="chip ${x.alive===false?'dead':''}"><i class="dot ${x.on?'g':''}"></i>${x.mayor?'🎩 ':''}${esc(x.u)}${x.u===r.host?' 👑':''}</span>`).join('');
 const ch=$('#ch');ch.innerHTML=r.chat.map(m=>`<div class="msg ${m.u.startsWith('🎙')?'nar':m.u===S.me.u?'mine':''}"><b>${esc(m.u)}</b> ${esc(m.text)}${m.x?' <u>✖</u>':''}</div>`).join('');ch.scrollTop=ch.scrollHeight;
 const can=!me||!me.alive||r.phase!=='night'||r.mates;$('#ci').disabled=!can;$('#ci').placeholder=can?'اكتب رسالة...':'🌙 الشات مقفل بالليل';rpl()}
