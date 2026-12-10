@@ -73,11 +73,12 @@ case'leave':return leave(U,1);
 case'logout':{const o=users[U];if(o&&o.tk){o.tk=o.tk.filter(x=>x!==sha(String(m.k||'')));save()}return}
 case'cfg':{if(!R||R.host!==U||R.phase!=='lobby')return;const c=R.cfg;
 for(const k in c.roles)c.roles[k]=Math.max(0,Math.min(5,+(m.roles||{})[k]||0));
-for(const k in c.t)c.t[k]=Math.max(10,Math.min(600,+(m.t||{})[k]||c.t[k]));return push(R)}
+for(const k in c.t)c.t[k]=Math.max(10,Math.min(600,+(m.tm||{})[k]||c.t[k]));return push(R)}
 case'start':{if(!R||R.host!==U||R.phase!=='lobby')return;const e=start(R);return e?err(U,e):push(R)}
 case'skip':if(R&&R.host===U&&R.phase==='talk'){go(R,'vote',R.cfg.t.vote);push(R)}return;
 case'again':if(R&&R.host===U&&R.phase==='over'){R.phase='lobby';R.ps={};R.chat=[];push(R)}return;
 case'kick':if(U===ADMIN&&m.u!==ADMIN&&socks[m.u]){const s=socks[m.u];banned[m.u]=Date.now()+60000;s.send(JSON.stringify({t:'kicked'}));delete socks[m.u];gone(m.u,1);s.close();plist()}return;
+case'del':{if(U!==ADMIN||!m.u||m.u===ADMIN||!users[m.u])return;const s=socks[m.u];delete users[m.u];save();if(s){s.send(JSON.stringify({t:'kicked'}));delete socks[m.u];gone(m.u,1);s.close()}plist();return}
 case'chat':{const x=String(m.text||'').trim().slice(0,200);if(!R||!x)return;let vis='all',xx;
 if(R.phase!=='lobby'&&R.phase!=='over'&&p){if(!p.alive)vis='dead';else if(R.phase==='night'){if(!MAF(p.role))return;vis='mafia'}else if(p.silenced){vis='self';xx=1}}
 R.chat.push({u:U,text:x,vis,x:xx});if(R.chat.length>300)R.chat.splice(0,100);return push(R)}
