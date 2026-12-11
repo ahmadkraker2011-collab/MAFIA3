@@ -33,15 +33,16 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px}hea
 .t{background:#0b0d1eee;border:1px solid #d9a441;border-radius:12px;padding:10px 16px;pointer-events:auto;animation:in .3s;display:flex;gap:10px;align-items:center}
 footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;font-size:12px;opacity:.7;background:linear-gradient(transparent,#000a);pointer-events:none}footer b{color:#d9a441}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#ov{position:fixed;inset:0;background:#070918f5;z-index:8;overflow:auto;padding:20px 16px;display:none}#ov.on{display:block}#ov>div{max-width:480px;margin:auto;display:flex;flex-direction:column;gap:10px}#ov button{width:100%}.sel{outline:3px solid #d9a441}
 </style></head><body class="day">
-<div id="toast"></div>
+<div id="toast"></div><div id="ov"></div>
 <div id="auth" class="scr on"><div class="logo">مافيا</div><p class="sub">العبها مع أصدقائك، كل واحد من جواله</p>
 <div class="card"><input id="u" placeholder="اسم المستخدم" maxlength="16"><input id="p" type="password" placeholder="كلمة السر"><div class="row"><button data-a="login">دخول</button><button class="alt" data-a="reg">حساب جديد</button></div></div></div>
 <div id="lobby" class="scr"><header><b id="who"></b><span id="adm"></span><button class="sm alt" data-a="logout" style="flex:0 0 auto">تسجيل خروج</button></header>
 <div class="card"><button data-a="create">🎭 إنشاء غرفة</button><div class="row"><input id="jc" placeholder="كود الغرفة" maxlength="4"><button class="alt" data-a="join">انضمام</button></div></div>
 <div class="card"><h3>اللاعبون</h3><div id="pl1"></div></div></div>
 <div id="room" class="scr"><header><span>غرفة <b id="rc"></b></span><span id="tm"></span><button class="sm alt" data-a="leave">خروج</button></header>
-<div id="ph" class="ph"></div><div id="rl"></div><div id="cf"></div><div id="ac"></div>
+<div id="ph" class="ph"></div><div id="rl"></div><button class="alt" data-a="voice" id="vb">🎙️ فعّل الصوت</button><div id="tb"></div><div id="cf"></div><div id="ac"></div>
 <div class="card"><h3>اللاعبون بالغرفة</h3><div id="mb" class="chips"></div></div>
 <div class="card"><h3>اللاعبون المسجلون</h3><div id="pl2"></div></div>
 <div class="card chat"><div id="ch"></div><div class="row"><input id="ci" maxlength="200" placeholder="اكتب رسالة..."><button data-a="send" style="flex:0 0 auto">إرسال</button></div></div></div>
@@ -50,13 +51,13 @@ footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;fon
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const RN={kill:['🔪','مافيا القتل'],silence:['🤐','مافيا التسكيت'],sniper:['🎯','القناص'],doctor:['💉','الدكتور'],detective:['🕵️','المحقق'],goodboy:['😇','ولد صالح'],mayor:['🎩','العمدة'],citizen:['🏠','مواطن']};
 const KL={kill:'🔪 اختر ضحية الليلة',silence:'🤐 اختر من تسكّت',protect:'💉 اختر من تحمي',ask:'🕵️ اسأل عن لاعب',snipe:'🎯 اقنص الليلة أو أجّل (طلقة وحدة)',vote:'🗳️ صوّت لطرد لاعب',take:'😇 خذ معك لاعباً'};
-const PH={lobby:'الانتظار',night:'الليل',talk:'النقاش',vote:'التصويت',gb:'ولد صالح',over:'انتهت اللعبة'};
+const PH={lobby:'الانتظار',night:'الليل',talk:'دور الكلام',choose:'سؤال أو تصويت',ask:'السؤال',answer:'الجواب',defense:'التبرير',change:'تغيير الصوت',vote:'التصويت',gb:'ولد صالح',over:'انتهت اللعبة'};
 let ws,cred,S={pl:[],r:null,me:null,end:0};
 const KEY='mafia-auth',ld=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}},sv=v=>{try{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)}catch{}};
 {const a=ld();if(a&&a.u&&a.p)cred={t:'resume',u:a.u,p:a.p}}
 const tx=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 function conn(){if(!location.host){toast('افتح اللعبة من رابط السيرفر (مثل http://localhost:3000)، مو من الملف مباشرة');return}ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
-ws.onopen=()=>cred&&tx(cred);ws.onmessage=e=>on(JSON.parse(e.data));ws.onclose=()=>setTimeout(conn,2000)}
+ws.onopen=()=>cred&&tx(cred);ws.onmessage=e=>on(JSON.parse(e.data));ws.onclose=()=>{quitVoice();setTimeout(conn,2000)}}
 function toast(t,b){const d=document.createElement('div');d.className='t';d.textContent=t;if(b){const x=document.createElement('button');x.className='sm';x.textContent=b[0];x.onclick=()=>{b[1]();d.remove()};d.append(x)}$('#toast').append(d);setTimeout(()=>d.remove(),b?15000:3500)}
 const show=id=>document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
 function on(m){(({
@@ -65,7 +66,8 @@ me:()=>{S.me=m;if(m.tk){cred={t:'resume',u:m.u,p:m.tk};sv({u:m.u,p:m.tk})}$('#wh
 pl:()=>{S.pl=m.l.sort((a,b)=>b.on-a.on);rpl()},
 kicked:()=>{cred=null;sv(null);S.me=null;S.r=null;document.body.className='day';show('auth');toast('تم طردك من قبل الأدمن')},
 inv:()=>toast(`${m.from} يدعوك للعب`,['انضم',()=>tx({t:'join',code:m.code})]),
-room:()=>{const o=S.r;S.r=m.r;if(!m.r){document.body.className='day';show('lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
+peers:()=>offers(m),sig:()=>sig(m),
+room:()=>{const o=S.r;S.r=m.r;if(!m.r){quitVoice();$('#ov').className='';document.body.className='day';show('lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
 })[m.t]||(()=>{}))()}
 function rpl(){const r=S.r,me=S.me;if(!me)return;const h=r&&r.host===me.u&&r.phase==='lobby';
 const html=S.pl.map(p=>`<div class="pl"><i class="dot ${p.on?'g':''}"></i><span>${esc(p.u)}</span>${h&&p.on&&!r.mem.some(x=>x.u===p.u)?`<button class="sm" data-a="inv" data-v="${esc(p.u)}">دعوة</button>`:''}${me.admin&&p.u!==me.u?`<button class="sm bad" data-a="kick" data-v="${esc(p.u)}">طرد</button><button class="sm bad" data-a="del" data-v="${esc(p.u)}">حذف</button>`:''}</div>`).join('');
@@ -79,27 +81,52 @@ $('#rl').innerHTML=h;
 let c='';if(L){const rs=r.cfg.roles,n=Object.values(rs).reduce((a,b)=>a+b,0);
 c=`<div class="card"><h3>إعداد اللعبة${host?'':' (المضيف يحدد)'}</h3>${Object.keys(rs).map(k=>`<div class="cfg"><span>${RN[k][0]} ${RN[k][1]}</span><div class="cnt">${host?`<button data-a="rc" data-k="${k}" data-v="-1">−</button>`:''}<b>${rs[k]}</b>${host?`<button data-a="rc" data-k="${k}" data-v="1">+</button>`:''}</div></div>`).join('')}
 <small>الباقي مواطنين (${Math.max(0,r.mem.length-n)})</small>
-${[['night','الليل'],['talk','النقاش'],['vote','التصويت']].map(([k,l])=>`<div class="cfg"><span>${l} (ثانية)</span><input type="number" style="width:90px" data-t="${k}" value="${r.cfg.t[k]}" ${host?'':'disabled'}></div>`).join('')}
+${[['night','الليل'],['talk','وقت الأسئلة'],['vote','التصويت']].map(([k,l])=>`<div class="cfg"><span>${l} (ثانية)</span><input type="number" style="width:90px" data-t="${k}" value="${r.cfg.t[k]}" ${host?'':'disabled'}></div>`).join('')}
 ${host?'<button data-a="start">▶️ ابدأ اللعبة</button>':''}</div>`}
 else if(host&&r.phase==='over')c='<button data-a="again">🔄 لعبة جديدة</button>';
-else if(host&&r.phase==='talk')c='<button class="alt" data-a="skip">⏭️ تخطي النقاش</button>';
+else if(host&&['talk','choose','ask','answer'].includes(r.phase))c='<button class="alt" data-a="skip">⏭️ انتقل للتصويت</button>';
 const ae=document.activeElement;if(!(L&&ae&&ae.dataset&&ae.dataset.t))$('#cf').innerHTML=c;
-$('#ac').innerHTML=(me&&me.ab||[]).map(k=>{if(k==='reveal')return'<button class="alt" data-a="act" data-k="reveal">🎩 اكشف ورقة العمدة</button>';
-const t=r.mem.filter(x=>x.alive&&(k==='protect'||x.u!==S.me.u)),cur=me.acted[k];
-return`<div class="card"><h3>${KL[k]}${cur!==undefined?' ✓':''}</h3><div class="chips">${t.map(x=>`<button class="chip ${cur===x.u?'sel':''}" data-a="act" data-k="${k}" data-v="${esc(x.u)}">${esc(x.u)}</button>`).join('')}${k==='take'?'':`<button class="chip ${cur===''?'sel':''}" data-a="act" data-k="${k}" data-v="">${k==='snipe'?'أجّل الطلقة':'تخطي'}</button>`}</div></div>`}).join('');
+ui();audio();
 $('#mb').innerHTML=r.mem.map(x=>`<span class="chip ${x.alive===false?'dead':''}"><i class="dot ${x.on?'g':''}"></i>${x.mayor?'🎩 ':''}${esc(x.u)}${x.u===r.host?' 👑':''}</span>`).join('');
 const ch=$('#ch');ch.innerHTML=r.chat.map(m=>`<div class="msg ${m.u.startsWith('🎙')?'nar':m.u===S.me.u?'mine':''}"><b>${esc(m.u)}</b> ${esc(m.text)}${m.x?' <u>✖</u>':''}</div>`).join('');ch.scrollTop=ch.scrollHeight;
 const can=!me||!me.alive||r.phase!=='night'||r.mates;$('#ci').disabled=!can;$('#ci').placeholder=can?'اكتب رسالة...':'🌙 الشات مقفل بالليل';rpl()}
+function ui(){const r=S.r,me=r.me,my=S.me.u,key=r.code+r.phase+(r.turn||'');if(S.key!==key){S.key=key;S.hide=S.yes=S.picking=S.edit=false}
+const mine=r.turn===my&&me&&me.alive;
+const btn=(t,a,k,v,c)=>`<button class="${c||'alt'}" data-a="${a}" data-k="${k||''}" data-v="${esc(v||'')}">${esc(t)}</button>`;
+let tb='';if(r.turn){const n=esc(r.turn);tb=`<div class="card"><h3>${{talk:'🎙️ دور '+n,choose:'🤔 '+n+' عم يقرر',ask:'❓ '+n+' عم يسأل '+esc(r.target||''),answer:'💬 '+n+' عم يجاوب',defense:'⚖️ '+n+' عم يبرر'}[r.phase]||n}</h3>${mine&&r.phase!=='choose'?(r.phase==='talk'?btn('ما بدي أحكي (سكيب)','turn','done'):'')+btn('✅ خلصت الكلام','turn','done','',' '):''}</div>`}
+if(me&&me.found)tb+=`<div class="card"><h3>🕵️ نتيجة التحقيق</h3><b>${esc(me.found)}</b></div>`;$('#tb').innerHTML=tb;
+const alive=r.mem.filter(x=>x.alive),mates=(r.mates||[]).map(x=>x.u),ab=(me&&me.ab||[]).filter(k=>k!=='reveal');
+const list=k=>{const cur=me.acted[k];return`<h3>${KL[k]}${cur!==undefined?' ✓':''}</h3>`+alive.filter(x=>k==='protect'||k==='silence'||(x.u!==my&&!(k==='kill'&&mates.includes(x.u)))).map(x=>btn(x.u,'act',k,x.u,cur===x.u?'alt sel':'alt')).join('')+(k==='take'?'':btn(k==='snipe'?'أجّل الطلقة':'تخطي','act',k,'',cur===''?'alt sel':'alt'))};
+let o='',done=false;
+if(r.phase==='choose'&&mine){o=S.picking?'<h3>لمين السؤال؟</h3>'+alive.filter(x=>!x.sil&&x.u!==my).map(x=>btn(x.u,'turn','ask',x.u)).join(''):'<h3>بدك تصوّت ولا بدك تسأل؟</h3>'+btn('🗳️ بدي صوّت','turn','vote')+btn('❓ بدي إسأل','pick')}
+else if(r.phase==='change'&&ab.length){done=!!me.acted.keep;o=S.yes?list('vote'):'<h3>بدك تغيّر صوتك؟</h3>'+btn('إي','yes')+btn('لا','act','keep')}
+else if(ab.length){o=ab.map(list).join('');done=ab.every(k=>me.acted[k]!==undefined)}
+const show_=o&&(!done||S.edit)&&!S.hide;$('#ov').className=show_?'on':'';$('#ov').innerHTML=show_?`<div><h3 class="ph">${PH[r.phase]} <span class="tm2"></span></h3>${o}${btn('إخفاء (للشات)','hide')}</div>`:'';
+$('#ac').innerHTML=(me&&me.ab.includes('reveal')?btn('🎩 اكشف ورقة العمدة','act','reveal'):'')+(o&&!show_?btn('📋 فتح قائمة الاختيار','open'):'')}
+let mic,ice,peers={};
+const spoken=()=>S.r&&S.me?S.r.sp||[]:[];
+function audio(){const sp=spoken(),r=S.r;if(!r||!S.me)return;const night=r.phase==='night',m=(r.mates||[]).map(x=>x.u);
+for(const u in peers){const p=peers[u];if(p.track)p.track.enabled=sp.includes(S.me.u)&&(!night||m.includes(u));p.au.muted=!sp.includes(u)}
+if(mic)$('#vb').textContent=sp.includes(S.me.u)?'🔴 مايكك مفتوح':'🔇 مايكك مسكّر'}
+function peer(u){if(peers[u]){peers[u].pc.close()}const pc=new RTCPeerConnection({iceServers:ice}),au=new Audio();au.autoplay=true;au.muted=true;
+const p=peers[u]={pc,au,q:Promise.resolve(),track:mic.getAudioTracks()[0].clone()};p.track.enabled=false;pc.addTrack(p.track,mic);
+pc.ontrack=e=>{au.srcObject=e.streams[0];au.play().catch(()=>{})};pc.onicecandidate=e=>e.candidate&&tx({t:'sig',to:u,ice:e.candidate});return p}
+function quitVoice(){for(const u in peers){peers[u].pc.close();peers[u].track.stop()}peers={};if(mic)mic.getTracks().forEach(t=>t.stop());mic=null;$('#vb').textContent='🎙️ فعّل الصوت'}
+async function voice(){if(mic)return;try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});tx({t:'voice'})}catch{toast('لازم تسمح للموقع يستعمل المايك')}}
+function sig(m){if(!mic)return;let p=peers[m.from];if(m.d&&m.d.type==='offer')p=peer(m.from);if(!p)return;
+p.q=p.q.then(async()=>{if(m.ice)return p.pc.addIceCandidate(m.ice);await p.pc.setRemoteDescription(m.d);if(m.d.type==='offer'){await p.pc.setLocalDescription(await p.pc.createAnswer());tx({t:'sig',to:m.from,d:p.pc.localDescription});audio()}}).catch(()=>{})}
+async function offers(m){ice=m.ice;for(const u of m.l){const p=peer(u);await p.pc.setLocalDescription(await p.pc.createOffer());tx({t:'sig',to:u,d:p.pc.localDescription})}audio()}
 function cfg(dk,dv){const r=S.r.cfg,roles={...r.roles},t={...r.t};
 if(dk)roles[dk]=Math.max(0,Math.min(5,roles[dk]+dv));document.querySelectorAll('[data-t]').forEach(i=>t[i.dataset.t]=+i.value);tx({t:'cfg',roles,tm:t})}
 function send(){const i=$('#ci');if(i.value.trim()){tx({t:'chat',text:i.value});i.value=''}}
 function login(t){cred={t,u:$('#u').value,p:$('#p').value};tx(cred)}
 document.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset,a=d.a;
-({login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>tx({t:'leave'}),logout:()=>{tx({t:'logout',k:cred&&cred.p});cred=null;sv(null);setTimeout(()=>location.reload(),150)},
+({login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>{if(['lobby','over'].includes(S.r.phase)||confirm('متأكد بدك تطلع من اللعبة؟'))tx({t:'leave'})},voice,pick:()=>{S.picking=true;ui()},yes:()=>{S.yes=true;ui()},hide:()=>{S.hide=true;ui()},open:()=>{S.hide=false;S.edit=S.yes=true;ui()},turn:()=>tx({t:'turn',a:d.k,target:d.v}),
+logout:()=>{tx({t:'logout',k:cred&&cred.p});cred=null;sv(null);setTimeout(()=>location.reload(),150)},
 inv:()=>{tx({t:'invite',to:d.v});toast('انبعتت الدعوة')},kick:()=>tx({t:'kick',u:d.v}),del:()=>{if(confirm('حذف حساب '+d.v+' نهائياً؟'))tx({t:'del',u:d.v})},rc:()=>cfg(d.k,+d.v),start:()=>tx({t:'start'}),skip:()=>tx({t:'skip'}),again:()=>tx({t:'again'}),
-act:()=>tx({t:'act',k:d.k,target:d.v||''}),send})[a]()};
+act:()=>(S.edit=false,tx({t:'act',k:d.k,target:d.v||''})),send})[a]()};
 document.onchange=e=>{if(e.target.dataset.t)cfg()};
 document.onkeydown=e=>{if(e.key!=='Enter')return;if(e.target.id==='ci')send();else if(e.target.id==='p')login('login')};
-setInterval(()=>{const t=$('#tm');t&&(t.textContent=S.r&&S.end>Date.now()?Math.ceil((S.end-Date.now())/1000):'')},300);
+setInterval(()=>{const t=$('#tm');const v=S.r&&S.end>Date.now()?Math.ceil((S.end-Date.now())/1000):'';t&&(t.textContent=v);document.querySelectorAll('.tm2').forEach(x=>x.textContent=v)},300);
 conn();
 </script></body></html>
