@@ -33,18 +33,24 @@ header{display:flex;justify-content:space-between;align-items:center;gap:8px}hea
 .t{background:#0b0d1eee;border:1px solid #d9a441;border-radius:12px;padding:10px 16px;pointer-events:auto;animation:in .3s;display:flex;gap:10px;align-items:center}
 footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;font-size:12px;opacity:.7;background:linear-gradient(transparent,#000a);pointer-events:none}footer b{color:#d9a441}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.big{font-size:20px;padding:22px}
 #ov{position:fixed;inset:0;background:#070918f5;z-index:8;overflow:auto;padding:20px 16px;display:none}#ov.on{display:block}#ov>div{max-width:480px;margin:auto;display:flex;flex-direction:column;gap:10px}#ov button{width:100%}.sel{outline:3px solid #d9a441}
 </style></head><body class="day">
 <div id="toast"></div><div id="ov"></div>
 <div id="auth" class="scr on"><div class="logo">مافيا</div><p class="sub">العبها مع أصدقائك، كل واحد من جواله</p>
 <div class="card"><input id="u" placeholder="اسم المستخدم" maxlength="16"><input id="p" type="password" placeholder="كلمة السر"><div class="row"><button data-a="login">دخول</button><button class="alt" data-a="reg">حساب جديد</button></div></div></div>
-<div id="lobby" class="scr"><header><b id="who"></b><span id="adm"></span><button class="sm alt" data-a="logout" style="flex:0 0 auto">تسجيل خروج</button></header>
+<div id="menu" class="scr"><header><b id="who0"></b><button class="sm alt" data-a="logout" style="flex:0 0 auto">تسجيل خروج</button></header>
+<div class="logo">مافيا</div><p class="sub">كيف بدك تلعب؟</p>
+<button class="big" data-a="ai">🤖 اللعب مع الذكاء الاصطناعي</button><button class="big alt" data-a="friends">👥 اللعب مع الأصدقاء</button></div>
+<div id="setup" class="scr"><header><b>🤖 اللعب مع الذكاء الاصطناعي</b><button class="sm alt" data-a="menu">رجوع</button></header>
+<div id="su"></div><button data-a="solo">▶️ ابدأ اللعبة</button></div>
+<div id="lobby" class="scr"><header><b id="who"></b><span id="adm"></span><button class="sm alt" data-a="menu" style="flex:0 0 auto">رجوع</button><button class="sm alt" data-a="logout" style="flex:0 0 auto">تسجيل خروج</button></header>
 <div class="card"><button data-a="create">🎭 إنشاء غرفة</button><div class="row"><input id="jc" placeholder="كود الغرفة" maxlength="4"><button class="alt" data-a="join">انضمام</button></div></div>
 <div class="card"><h3>اللاعبون</h3><div id="pl1"></div></div></div>
 <div id="room" class="scr"><header><span>غرفة <b id="rc"></b></span><span id="tm"></span><button class="sm alt" data-a="leave">خروج</button></header>
 <div id="ph" class="ph"></div><div id="rl"></div><button class="alt" data-a="voice" id="vb">🎙️ فعّل الصوت</button><div id="tb"></div><div id="cf"></div><div id="ac"></div>
 <div class="card"><h3>اللاعبون بالغرفة</h3><div id="mb" class="chips"></div></div>
-<div class="card"><h3>اللاعبون المسجلون</h3><div id="pl2"></div></div>
+<div class="card" id="regc"><h3>اللاعبون المسجلون</h3><div id="pl2"></div></div>
 <div class="card chat"><div id="ch"></div><div class="row"><input id="ci" maxlength="200" placeholder="اكتب رسالة..."><button data-a="send" style="flex:0 0 auto">إرسال</button></div></div></div>
 <footer>تصميم <b>Ahmadkraker</b></footer>
 <script>
@@ -62,18 +68,19 @@ function toast(t,b){const d=document.createElement('div');d.className='t';d.text
 const show=id=>document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
 function on(m){(({
 err:()=>{toast(m.e);if(!S.me){cred=null;sv(null)}},
-me:()=>{S.me=m;if(m.tk){cred={t:'resume',u:m.u,p:m.tk};sv({u:m.u,p:m.tk})}$('#who').textContent=m.u;$('#adm').textContent=m.admin?'👑 أدمن':'';if(!S.r)show('lobby')},
+me:()=>{S.me=m;if(m.tk){cred={t:'resume',u:m.u,p:m.tk};sv({u:m.u,p:m.tk})}$('#who').textContent=$('#who0').textContent=m.u;$('#adm').textContent=m.admin?'👑 أدمن':'';if(!S.r&&$('#auth').classList.contains('on'))show('menu')},
 pl:()=>{S.pl=m.l.sort((a,b)=>b.on-a.on);rpl()},
 kicked:()=>{cred=null;sv(null);S.me=null;S.r=null;document.body.className='day';show('auth');toast('تم طردك من قبل الأدمن')},
 inv:()=>toast(`${m.from} يدعوك للعب`,['انضم',()=>tx({t:'join',code:m.code})]),
 peers:()=>offers(m),sig:()=>sig(m),
-room:()=>{const o=S.r;S.r=m.r;if(!m.r){quitVoice();$('#ov').className='';document.body.className='day';show('lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
+room:()=>{const o=S.r;S.r=m.r;if(!m.r){if(!o)return;S.key='';quitVoice();$('#ov').className='';document.body.className='day';show(o.solo?'menu':'lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
 })[m.t]||(()=>{}))()}
 function rpl(){const r=S.r,me=S.me;if(!me)return;const h=r&&r.host===me.u&&r.phase==='lobby';
 const html=S.pl.map(p=>`<div class="pl"><i class="dot ${p.on?'g':''}"></i><span>${esc(p.u)}</span>${h&&p.on&&!r.mem.some(x=>x.u===p.u)?`<button class="sm" data-a="inv" data-v="${esc(p.u)}">دعوة</button>`:''}${me.admin&&p.u!==me.u?`<button class="sm bad" data-a="kick" data-v="${esc(p.u)}">طرد</button><button class="sm bad" data-a="del" data-v="${esc(p.u)}">حذف</button>`:''}</div>`).join('');
 $('#pl1').innerHTML=html;$('#pl2').innerHTML=html}
 function rr(o){const r=S.r,me=r.me,L=r.phase==='lobby',host=r.host===S.me.u;
-document.body.className=r.phase==='night'?'night':'day';$('#rc').textContent=r.code;
+document.body.className=r.phase==='night'?'night':'day';$('#rc').textContent=r.solo?'🤖':r.code;$('#vb').style.display=$('#regc').style.display=r.solo?'none':'';
+if(o&&o.phase==='over'&&r.phase!=='over')S.key='';
 if(!o||o.phase!==r.phase){const e=$('#ph');e.innerHTML=`<span class="orb">${{night:'🌙',lobby:'🎭',over:'🏁',gb:'😇'}[r.phase]||'☀️'}</span> ${PH[r.phase]}`;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
 let h=me?`<div class="role ${me.alive?'':'dead'}"><div class="ic">${RN[me.role][0]}</div><div><b>${RN[me.role][1]}</b>${me.alive?'':' (ميت)'}${r.mates?`<small>فريق المافيا: ${r.mates.map(x=>RN[x.r][0]+' '+esc(x.u)).join(' ، ')}</small>`:''}</div></div>`:'';
 if(r.roles)h+=`<div class="card"><h3>${r.win==='mafia'?'🕴️ فازت المافيا':'🏙️ فاز المواطنون'}</h3>${Object.entries(r.roles).map(([u,k])=>`<div>${RN[k][0]} ${esc(u)} — ${RN[k][1]}</div>`).join('')}</div>`;
@@ -116,12 +123,24 @@ async function voice(){if(mic)return;try{mic=await navigator.mediaDevices.getUse
 function sig(m){if(!mic)return;let p=peers[m.from];if(m.d&&m.d.type==='offer')p=peer(m.from);if(!p)return;
 p.q=p.q.then(async()=>{if(m.ice)return p.pc.addIceCandidate(m.ice);await p.pc.setRemoteDescription(m.d);if(m.d.type==='offer'){await p.pc.setLocalDescription(await p.pc.createAnswer());tx({t:'sig',to:m.from,d:p.pc.localDescription});audio()}}).catch(()=>{})}
 async function offers(m){ice=m.ice;for(const u of m.l){const p=peer(u);await p.pc.setLocalDescription(await p.pc.createOffer());tx({t:'sig',to:u,d:p.pc.localDescription})}audio()}
+const BN=['سامر','ليلى','عمر','رنا','خالد','هبة','يزن','نور','فادي','سلمى','مازن','دانا','كرم','لين'],SK='mafia-solo';
+let A={n:6,names:[...BN],roles:{kill:1,silence:0,sniper:0,doctor:1,detective:1,goodboy:0,mayor:0}};
+try{const a=JSON.parse(localStorage.getItem(SK));if(a&&a.names&&a.roles)A=a}catch{}
+const keep=()=>{try{localStorage.setItem(SK,JSON.stringify(A))}catch{}};
+function setup(){const used=Object.values(A.roles).reduce((a,b)=>a+b,0);
+const cnt=(l,v,a,k)=>`<div class="cfg"><span>${l}</span><div class="cnt"><button data-a="${a}" data-k="${k}" data-v="-1">−</button><b>${v}</b><button data-a="${a}" data-k="${k}" data-v="1">+</button></div></div>`;
+$('#su').innerHTML=`<div class="card">${cnt('👥 عدد اللاعبين (معك)',A.n,'an','')}</div>
+<div class="card"><h3>أسماء اللاعبين الآليين</h3>${A.names.slice(0,A.n-1).map((x,i)=>`<input data-n="${i}" maxlength="14" value="${esc(x)}">`).join('')}</div>
+<div class="card"><h3>الأدوار</h3>${Object.keys(A.roles).map(k=>cnt(RN[k][0]+' '+RN[k][1],A.roles[k],'ar',k)).join('')}<small>${used>A.n?'⚠️ الأدوار أكتر من اللاعبين':'الباقي مواطنين ('+(A.n-used)+')'}</small><small>دورك بيتوزع عشوائي</small></div>`}
+document.oninput=e=>{const i=e.target.dataset.n;if(i!==undefined){A.names[i]=e.target.value;keep()}};
 function cfg(dk,dv){const r=S.r.cfg,roles={...r.roles},t={...r.t};
 if(dk)roles[dk]=Math.max(0,Math.min(5,roles[dk]+dv));document.querySelectorAll('[data-t]').forEach(i=>t[i.dataset.t]=+i.value);tx({t:'cfg',roles,tm:t})}
 function send(){const i=$('#ci');if(i.value.trim()){tx({t:'chat',text:i.value});i.value=''}}
 function login(t){cred={t,u:$('#u').value,p:$('#p').value};tx(cred)}
 document.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset,a=d.a;
-({login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>{if(['lobby','over'].includes(S.r.phase)||confirm('متأكد بدك تطلع من اللعبة؟'))tx({t:'leave'})},voice,pick:()=>{S.picking=true;ui()},yes:()=>{S.yes=true;ui()},hide:()=>{S.hide=true;ui()},open:()=>{S.hide=false;S.edit=S.yes=true;ui()},turn:()=>tx({t:'turn',a:d.k,target:d.v}),
+({ai:()=>{setup();show('setup')},friends:()=>{show('lobby');rpl()},menu:()=>show('menu'),
+an:()=>{A.n=Math.max(4,Math.min(15,A.n+ +d.v));keep();setup()},ar:()=>{A.roles[d.k]=Math.max(0,Math.min(5,A.roles[d.k]+ +d.v));keep();setup()},
+solo:()=>tx({t:'solo',names:A.names.slice(0,A.n-1),roles:A.roles}),login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>{if(['lobby','over'].includes(S.r.phase)||confirm('متأكد بدك تطلع من اللعبة؟'))tx({t:'leave'})},voice,pick:()=>{S.picking=true;ui()},yes:()=>{S.yes=true;ui()},hide:()=>{S.hide=true;ui()},open:()=>{S.hide=false;S.edit=S.yes=true;ui()},turn:()=>tx({t:'turn',a:d.k,target:d.v}),
 logout:()=>{tx({t:'logout',k:cred&&cred.p});cred=null;sv(null);setTimeout(()=>location.reload(),150)},
 inv:()=>{tx({t:'invite',to:d.v});toast('انبعتت الدعوة')},kick:()=>tx({t:'kick',u:d.v}),del:()=>{if(confirm('حذف حساب '+d.v+' نهائياً؟'))tx({t:'del',u:d.v})},rc:()=>cfg(d.k,+d.v),start:()=>tx({t:'start'}),skip:()=>tx({t:'skip'}),again:()=>tx({t:'again'}),
 act:()=>(S.edit=false,tx({t:'act',k:d.k,target:d.v||''})),send})[a]()};
