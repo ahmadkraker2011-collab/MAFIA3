@@ -48,7 +48,7 @@ footer{position:fixed;bottom:0;left:0;right:0;text-align:center;padding:10px;fon
 <div class="card"><button data-a="create">🎭 إنشاء غرفة</button><div class="row"><input id="jc" placeholder="كود الغرفة" maxlength="4"><button class="alt" data-a="join">انضمام</button></div></div>
 <div class="card"><h3>اللاعبون</h3><div id="pl1"></div></div></div>
 <div id="room" class="scr"><header><span>غرفة <b id="rc"></b></span><span id="tm"></span><button class="sm alt" data-a="leave">خروج</button></header>
-<div id="ph" class="ph"></div><div id="rl"></div><button class="alt" data-a="voice" id="vb">🎙️ فعّل الصوت</button><div id="tb"></div><div id="cf"></div><div id="ac"></div>
+<div id="ph" class="ph"></div><div id="rl"></div><button class="alt" data-a="voice" id="vb">🎙️ فعّل الصوت</button><div id="sv" class="row" style="display:none"><button class="alt" data-a="stt" id="sb">🎤 اضغط وتكلم</button><button class="alt" data-a="tts" id="tt">🔊 صوت البوتات: شغّال</button></div><div id="tb"></div><div id="cf"></div><div id="ac"></div>
 <div class="card"><h3>اللاعبون بالغرفة</h3><div id="mb" class="chips"></div></div>
 <div class="card" id="regc"><h3>اللاعبون المسجلون</h3><div id="pl2"></div></div>
 <div class="card chat"><div id="ch"></div><div class="row"><input id="ci" maxlength="200" placeholder="اكتب رسالة..."><button data-a="send" style="flex:0 0 auto">إرسال</button></div></div></div>
@@ -73,13 +73,13 @@ pl:()=>{S.pl=m.l.sort((a,b)=>b.on-a.on);rpl()},
 kicked:()=>{cred=null;sv(null);S.me=null;S.r=null;document.body.className='day';show('auth');toast('تم طردك من قبل الأدمن')},
 inv:()=>toast(`${m.from} يدعوك للعب`,['انضم',()=>tx({t:'join',code:m.code})]),
 peers:()=>offers(m),sig:()=>sig(m),
-room:()=>{const o=S.r;S.r=m.r;if(!m.r){if(!o)return;S.key='';quitVoice();$('#ov').className='';document.body.className='day';show(o.solo?'menu':'lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
+room:()=>{const o=S.r;S.r=m.r;if(!m.r){if(!o)return;S.key='';quitVoice();stopTalk();$('#ov').className='';document.body.className='day';show(o.solo?'menu':'lobby');return rpl()}S.end=Date.now()+m.r.left*1000;show('room');rr(o)}
 })[m.t]||(()=>{}))()}
 function rpl(){const r=S.r,me=S.me;if(!me)return;const h=r&&r.host===me.u&&r.phase==='lobby';
 const html=S.pl.map(p=>`<div class="pl"><i class="dot ${p.on?'g':''}"></i><span>${esc(p.u)}</span>${h&&p.on&&!r.mem.some(x=>x.u===p.u)?`<button class="sm" data-a="inv" data-v="${esc(p.u)}">دعوة</button>`:''}${me.admin&&p.u!==me.u?`<button class="sm bad" data-a="kick" data-v="${esc(p.u)}">طرد</button><button class="sm bad" data-a="del" data-v="${esc(p.u)}">حذف</button>`:''}</div>`).join('');
 $('#pl1').innerHTML=html;$('#pl2').innerHTML=html}
 function rr(o){const r=S.r,me=r.me,L=r.phase==='lobby',host=r.host===S.me.u;
-document.body.className=r.phase==='night'?'night':'day';$('#rc').textContent=r.solo?'🤖':r.code;$('#vb').style.display=$('#regc').style.display=r.solo?'none':'';
+document.body.className=r.phase==='night'?'night':'day';$('#rc').textContent=r.solo?'🤖':r.code;$('#vb').style.display=$('#regc').style.display=r.solo?'none':'';$('#sv').style.display=r.solo?'':'none';botSay(o,r);
 if(o&&o.phase==='over'&&r.phase!=='over')S.key='';
 if(!o||o.phase!==r.phase){const e=$('#ph');e.innerHTML=`<span class="orb">${{night:'🌙',lobby:'🎭',over:'🏁',gb:'😇'}[r.phase]||'☀️'}</span> ${PH[r.phase]}`;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
 let h=me?`<div class="role ${me.alive?'':'dead'}"><div class="ic">${RN[me.role][0]}</div><div><b>${RN[me.role][1]}</b>${me.alive?'':' (ميت)'}${r.mates?`<small>فريق المافيا: ${r.mates.map(x=>RN[x.r][0]+' '+esc(x.u)).join(' ، ')}</small>`:''}</div></div>`:'';
@@ -135,12 +135,31 @@ $('#su').innerHTML=`<div class="card">${cnt('👥 عدد اللاعبين (مع�
 document.oninput=e=>{const i=e.target.dataset.n;if(i!==undefined){A.names[i]=e.target.value;keep()}};
 function cfg(dk,dv){const r=S.r.cfg,roles={...r.roles},t={...r.t};
 if(dk)roles[dk]=Math.max(0,Math.min(5,roles[dk]+dv));document.querySelectorAll('[data-t]').forEach(i=>t[i.dataset.t]=+i.value);tx({t:'cfg',roles,tm:t})}
+let rec,ttsOn=true;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function stopTalk(){try{rec&&rec.abort()}catch{}rec=null;try{speechSynthesis.cancel()}catch{}const b=$('#sb');if(b)b.textContent='🎤 اضغط وتكلم'}
+function stt(){if(rec){try{rec.stop()}catch{}return}
+if(!SR)return toast('المتصفح ما بيدعم تحويل الصوت لنص، جرّب Chrome');
+if($('#ci').disabled)return toast('الشات مقفل هلأ');
+try{speechSynthesis.cancel()}catch{}
+const r=rec=new SR();r.lang='ar-SA';r.interimResults=false;r.maxAlternatives=1;
+r.onstart=()=>$('#sb').textContent='🔴 عم أسمعك... (اضغط للإيقاف)';
+r.onresult=e=>{const t=e.results[0][0].transcript.trim();if(t)tx({t:'chat',text:t})};
+r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('لازم تسمح للموقع يستعمل المايك');else if(e.error==='no-speech')toast('ما سمعت شي')};
+r.onend=()=>{if(rec===r)rec=null;$('#sb').textContent='🎤 اضغط وتكلم'};
+try{r.start()}catch{rec=null}}
+function ttsToggle(){ttsOn=!ttsOn;if(!ttsOn)try{speechSynthesis.cancel()}catch{}$('#tt').textContent=ttsOn?'🔊 صوت البوتات: شغّال':'🔇 صوت البوتات: مطفّى'}
+function botSay(o,r){if(!ttsOn||!r.solo||!o||!o.chat||rec||!window.speechSynthesis)return;
+const a=o.chat,b=r.chat;let k=0;for(;k<a.length;k++){let ok=true;for(let i=k;i<a.length;i++){const x=a[i],y=b[i-k];if(!y||x.u!==y.u||x.text!==y.text){ok=false;break}}if(ok)break}
+if(a.length&&k>=a.length)return;
+const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith('ar'));
+for(const m of b.slice(a.length-k).slice(-6)){if(!m.u.startsWith('🤖'))continue;const u=new SpeechSynthesisUtterance(m.u.slice(3)+': '+m.text);u.lang=v?v.lang:'ar-SA';if(v)u.voice=v;speechSynthesis.speak(u)}}
 function send(){const i=$('#ci');if(i.value.trim()){tx({t:'chat',text:i.value});i.value=''}}
 function login(t){cred={t,u:$('#u').value,p:$('#p').value};tx(cred)}
 document.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset,a=d.a;
 ({ai:()=>{setup();show('setup')},friends:()=>{show('lobby');rpl()},menu:()=>show('menu'),
 an:()=>{A.n=Math.max(4,Math.min(15,A.n+ +d.v));keep();setup()},ar:()=>{A.roles[d.k]=Math.max(0,Math.min(5,A.roles[d.k]+ +d.v));keep();setup()},
-solo:()=>tx({t:'solo',names:A.names.slice(0,A.n-1),roles:A.roles}),login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>{if(['lobby','over'].includes(S.r.phase)||confirm('متأكد بدك تطلع من اللعبة؟'))tx({t:'leave'})},voice,pick:()=>{S.picking=true;ui()},yes:()=>{S.yes=true;ui()},hide:()=>{S.hide=true;ui()},open:()=>{S.hide=false;S.edit=S.yes=true;ui()},turn:()=>tx({t:'turn',a:d.k,target:d.v}),
+solo:()=>tx({t:'solo',names:A.names.slice(0,A.n-1),roles:A.roles}),login:()=>login('login'),reg:()=>login('reg'),create:()=>tx({t:'create'}),join:()=>tx({t:'join',code:$('#jc').value}),leave:()=>{if(['lobby','over'].includes(S.r.phase)||confirm('متأكد بدك تطلع من اللعبة؟'))tx({t:'leave'})},voice,stt,tts:ttsToggle,pick:()=>{S.picking=true;ui()},yes:()=>{S.yes=true;ui()},hide:()=>{S.hide=true;ui()},open:()=>{S.hide=false;S.edit=S.yes=true;ui()},turn:()=>tx({t:'turn',a:d.k,target:d.v}),
 logout:()=>{tx({t:'logout',k:cred&&cred.p});cred=null;sv(null);setTimeout(()=>location.reload(),150)},
 inv:()=>{tx({t:'invite',to:d.v});toast('انبعتت الدعوة')},kick:()=>tx({t:'kick',u:d.v}),del:()=>{if(confirm('حذف حساب '+d.v+' نهائياً؟'))tx({t:'del',u:d.v})},rc:()=>cfg(d.k,+d.v),start:()=>tx({t:'start'}),skip:()=>tx({t:'skip'}),again:()=>tx({t:'again'}),
 act:()=>(S.edit=false,tx({t:'act',k:d.k,target:d.v||''})),send})[a]()};
